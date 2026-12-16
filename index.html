@@ -80,7 +80,7 @@ button:disabled{opacity:.4;cursor:default}
     <button id="bUndo" class="ic" title="Revenir en arrière (Ctrl+Z)" aria-label="Revenir en arrière"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
     <button id="bRedo" class="ic" title="Revenir en avant (Ctrl+Maj+Z)" aria-label="Revenir en avant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
   </div>
-  <button id="bSave" class="pri" title="Enregistrer (Ctrl+S)">Enregistrer</button>
+  <button id="bSave" title="Cadence enregistre automatiquement chaque modification. Cliquez pour forcer l'enregistrement (Ctrl+S)."><span id="saveState">✓ Enregistré</span></button>
   <div class="menu"><button id="bMenu" aria-haspopup="true">Projet ▾</button>
     <div id="menu" hidden>
       <button data-m="new">Nouveau projet</button>
@@ -231,7 +231,7 @@ function blank(){return{v:1,id:uid(),name:'Nouveau morceau',bpm:110,sig:'4/4',ba
 function valid(p){return p&&Array.isArray(p.tracks)&&p.tracks.length&&SIGS.includes(p.sig)&&p.tracks.every(t=>SOUNDS[t.inst]&&Array.isArray(t.notes))}
 
 let P=null;
-try{const d=JSON.parse(localStorage.getItem('cadence.draft'));if(valid(d))P=d}catch(e){}
+let fromDraft=false;try{const d=JSON.parse(localStorage.getItem('cadence.draft'));if(valid(d)){P=d;fromDraft=true}}catch(e){}
 if(!P)P=demo();
 let cur=0,view='edit',valIdx=2,undo=[],redo=[],loop=true,tool='pen';
 let selN=new Set(),zoneSel=null,marq=null,clip=null,pasteAt=0;
@@ -252,7 +252,17 @@ function snapT(t,mode){const M=measureT(),s=step(),mi=Math.floor(t/M),w=t-mi*M,f
 
 function commit(){undo.push(JSON.stringify(P));if(undo.length>200)undo.shift();redo=[];histBtns()}
 function histBtns(){$('#bUndo').disabled=!undo.length;$('#bRedo').disabled=!redo.length}
-let saveTimer;function changed(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem('cadence.draft',JSON.stringify(P))}catch(e){}},400)}
+/* Enregistrement automatique : brouillon local immédiat + projet dans « Mes projets » */
+let saveTimer,autoTimer,dirty=false;
+function saveLocal(){try{localStorage.setItem('cadence.draft',JSON.stringify(P))}catch(e){}}
+function setSaveState(t){const el=document.getElementById('saveState');if(el)el.textContent=t}
+function changed(){dirty=true;setSaveState('Enregistrement…');clearTimeout(saveTimer);saveTimer=setTimeout(saveLocal,300);clearTimeout(autoTimer);autoTimer=setTimeout(autoSave,1500)}
+async function autoSave(){clearTimeout(autoTimer);if(!dirty){setSaveState('✓ Enregistré');return true}dirty=false;saveLocal();
+  try{await store.save(P);if(!dirty)setSaveState('✓ Enregistré');return true}catch(e){dirty=true;setSaveState('⚠ Non enregistré');return false}}
+function flushSave(){if(!dirty)return;clearTimeout(saveTimer);saveLocal();autoSave()}
+window.addEventListener('pagehide',flushSave);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSave()});
+window.addEventListener('beforeunload',e=>{if(dirty){flushSave()}});
 
 /* ---------- Audio ---------- */
 let AC=null,master=null;
@@ -556,7 +566,7 @@ $('#mb').addEventListener('click',async e=>{
   const b=e.target.closest('.ins button');if(b){PK.chosen=b.dataset.k;document.querySelectorAll('.ins button').forEach(x=>x.classList.toggle('on',x===b));$('#pOk').disabled=false;
     const k=PK.chosen;$('#pinfo').textContent=ready(k)?'Sélectionné : '+info(k).n:'Chargement de « '+info(k).n+' »…';await preview(k,prevPitch(k));if(PK&&PK.chosen===k)$('#pinfo').textContent='Sélectionné : '+info(k).n+' — double-clic pour le choisir directement';return}
   if(e.target.id==='pOk'){applyPick();return}
-  const o=e.target.closest('[data-open]');if(o){const rec=listCache.find(r=>r.pid===o.dataset.open);if(rec){stop();commit();P=rec.p;cur=0;view='edit';clearSel();syncTop();build();changed();closeModal();loadAll();toast('Projet ouvert')}return}
+  const o=e.target.closest('[data-open]');if(o){const rec=listCache.find(r=>r.pid===o.dataset.open);if(rec){flushSave();stop();commit();P=rec.p;cur=0;view='edit';clearSel();syncTop();build();changed();closeModal();loadAll();toast('Projet ouvert')}return}
   const d=e.target.closest('[data-delp]');if(d){if(d.dataset.sure){await store.remove(d.dataset.delp);openProjects()}else{d.dataset.sure=1;d.textContent='Confirmer ?'}}});
 $('#mb').addEventListener('dblclick',e=>{const b=e.target.closest('.ins button');if(b){PK.chosen=b.dataset.k;applyPick()}});
 
@@ -567,8 +577,10 @@ const store={db:null,uid:null,dl:null,
   async list(){if(this.db){const s=await this.db.collection('data/users/'+this.uid).get();return s.docs.map(d=>d.data())}return Object.values(this.ls())},
   async save(p){const rec={pid:p.id,name:p.name,updated:Date.now(),data:JSON.stringify(p)};if(this.db)await this.db.doc(`data/users/${this.uid}/${p.id}`).set(rec);else{const all=this.ls();all[p.id]=rec;localStorage.setItem('cadence.projects',JSON.stringify(all))}},
   async remove(id){if(this.db)await this.db.doc(`data/users/${this.uid}/${id}`).delete();else{const all=this.ls();delete all[id];localStorage.setItem('cadence.projects',JSON.stringify(all))}}};
-setTimeout(()=>store.init(),0);
-async function save(){try{await store.save(P);toast(store.db?'Projet enregistré dans votre compte':'Projet enregistré dans ce navigateur')}catch(e){toast('Enregistrement impossible ici')}}
+setTimeout(async()=>{await store.init();
+  if(!fromDraft&&!dirty){try{const l=await store.list();const r=l.map(r=>{try{return{u:r.updated,p:JSON.parse(r.data)}}catch(e){return null}}).filter(r=>r&&valid(r.p)).sort((a,b)=>b.u-a.u)[0];
+    if(r&&!dirty&&!PL){P=r.p;cur=0;view='edit';clearSel();syncTop();build();saveLocal();loadAll();toast('On reprend « '+(P.name||'votre morceau')+' » là où vous en étiez',3500)}}catch(e){}}},0);
+async function save(){dirty=true;if(await autoSave())toast(store.db?'Projet enregistré dans votre compte':'Projet enregistré dans ce navigateur');else toast('Enregistrement impossible ici')}
 let listCache=[];
 async function openProjects(){openModal('Mes projets','<p class="note">Chargement…</p>');
   try{const l=await store.list();listCache=l.map(r=>{try{return{pid:r.pid,name:r.name,updated:r.updated,p:JSON.parse(r.data)}}catch(e){return null}}).filter(r=>r&&valid(r.p)).sort((a,b)=>b.updated-a.updated);
@@ -589,7 +601,7 @@ async function exportMp3(){
     toast('Fichier prêt');await store.dl.save({filename:fname('mp3'),data:new Blob(parts)});toast('MP3 exporté')}
   catch(e){toast(e&&e.code==='declined'?'Export annulé':'L\'export MP3 a échoué')}}
 async function exportJson(){if(!store.dl){toast('Le téléchargement n\'est pas disponible dans cet affichage');return}try{await store.dl.save({filename:fname('json'),data:JSON.stringify(P)});toast('Fichier projet téléchargé')}catch(e){toast('Téléchargement annulé')}}
-$('#fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const p=JSON.parse(await f.text());if(!valid(p))throw 0;stop();commit();P=p;P.id=P.id||uid();cur=0;view='edit';clearSel();syncTop();build();changed();loadAll();toast('Projet importé')}catch(err){toast('Ce fichier n\'est pas un projet Cadence')}};
+$('#fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const p=JSON.parse(await f.text());if(!valid(p))throw 0;flushSave();stop();commit();P=p;P.id=P.id||uid();cur=0;view='edit';clearSel();syncTop();build();changed();loadAll();toast('Projet importé')}catch(err){toast('Ce fichier n\'est pas un projet Cadence')}};
 
 /* ---------- Barre du haut ---------- */
 let tt;function toast(m,ms=2400){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',ms)}
@@ -613,7 +625,7 @@ $('#bCopy').onclick=()=>copySel();$('#bPaste').onclick=paste;$('#bDup').onclick=
 $('#bMenu').onclick=e=>{e.stopPropagation();$('#menu').hidden=!$('#menu').hidden};
 document.addEventListener('click',()=>$('#menu').hidden=true);
 $('#menu').addEventListener('click',e=>{const m=e.target.dataset.m;if(!m)return;$('#menu').hidden=true;
-  if(m==='new'){stop();commit();P=blank();cur=0;view='edit';clearSel();syncTop();build();changed();toast('Nouveau projet — la flèche ↶ ramène le précédent')}
+  if(m==='new'){flushSave();stop();commit();P=blank();cur=0;view='edit';clearSel();syncTop();build();changed();toast('Nouveau projet — la flèche ↶ ramène le précédent')}
   if(m==='open')openProjects();if(m==='mp3')exportMp3();if(m==='json')exportJson();if(m==='import')$('#fileIn').click()});
 document.addEventListener('keydown',e=>{const tag=e.target.tagName,mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
   if(e.key==='Escape'){if(!modal.hidden)closeModal();else{clearSel();draw()}return}
