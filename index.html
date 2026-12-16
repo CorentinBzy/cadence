@@ -78,9 +78,9 @@ button,input,select,canvas,#swrap,#rwrap{touch-action:manipulation}
   <div class="setgrp" id="setgrp">
     <label class="grp nm"><span class="mob">Nom</span><input id="pname" aria-label="Nom du projet" maxlength="60"></label>
     <div class="grp"><button id="bLoop" class="tog on" title="Rejouer en boucle : tout le morceau, ou seulement la zone sélectionnée s'il y en a une">Boucle</button><button id="bFollow" class="tog on" title="La vue suit la lecture. Se coupe tout seul dès que vous faites défiler.">Suivre</button></div>
-    <div class="grp">Tempo<button id="bpmM" aria-label="Ralentir">−</button><input id="bpm" type="number" min="40" max="240" inputmode="numeric" aria-label="Tempo en noires par minute"><button id="bpmP" aria-label="Accélérer">+</button></div>
-    <label class="grp">Mesure<select id="sig"></select></label>
-    <label class="grp">Durée<input id="bars" type="number" min="1" max="128" step="1" inputmode="numeric" aria-label="Nombre de mesures">mesures</label>
+    <div class="grp" id="gTempo"><span class="lbl">Tempo</span><span class="lbs" aria-hidden="true">♩=</span><button id="bpmM" aria-label="Ralentir">−</button><input id="bpm" type="number" min="40" max="240" inputmode="numeric" aria-label="Tempo en noires par minute"><button id="bpmP" aria-label="Accélérer">+</button></div>
+    <label class="grp" id="gSig"><span class="lbl">Mesure</span><select id="sig" aria-label="Mesure"></select></label>
+    <label class="grp" id="gBars"><span class="lbl">Durée</span><input id="bars" type="number" min="1" max="128" step="1" inputmode="numeric" aria-label="Nombre de mesures"><span class="lbl">mesures</span><span class="lbs">mes.</span></label>
   </div>
   <div class="sp"></div>
   <div class="grp">
@@ -108,6 +108,7 @@ button,input,select,canvas,#swrap,#rwrap{touch-action:manipulation}
     <button data-tool="sel" title="Sélection : tracer une zone à la souris (S, ou Maj + glisser)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3"><rect x="4" y="5" width="16" height="14" rx="1"/></svg><span>Sélection</span></button>
   </div></div>
   <button id="bSing" title="Chanter une mélodie : vos notes chantées deviennent des notes sur la piste"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="vertical-align:-4px;margin-right:4px"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span class="dsk">Chanter</span></button>
+  <div id="qset"></div>
   <div class="grp" id="selAct" hidden>
     <button id="bCopy" title="Copier la zone (Ctrl+C)">Copier</button>
     <button id="bPaste" title="Coller juste après la zone (Ctrl+V)">Coller</button>
@@ -164,6 +165,17 @@ button,input,select,canvas,#swrap,#rwrap{touch-action:manipulation}
 #side .card{margin:6px 8px;height:calc(var(--lane) - 12px);align-content:center}
 #side .add{margin:8px;width:calc(100% - 16px)}
 #tbar{display:none}
+.lbs{display:none}#qset{display:none}
+#corner .zb{min-height:24px;width:24px;padding:0;font-size:16px;line-height:1;border-radius:6px}
+#corner{gap:4px}
+@media(max-height:560px),(max-width:760px) and (min-height:561px){
+  #qset{display:flex;align-items:center;gap:10px;margin-left:auto;flex:none}
+  #qset .grp{font-size:14px!important;color:var(--mute);gap:4px}
+  #qset .lbl,#qset #bpmM,#qset #bpmP{display:none}#qset .lbs{display:inline}
+  #qset input,#qset select{min-height:40px;font-size:16px;padding:0 6px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--ink);font-weight:700}
+  #qset #bpm,#qset #bars{width:54px;text-align:center}
+}
+@media(max-width:760px) and (min-height:561px){#qset{flex-basis:100%;order:5;justify-content:flex-end;margin-left:0}}
 @media(max-height:560px){
   .dsk,.brand{display:none!important}.mob{display:revert!important}#bSet.mob{display:grid!important}
   .top{flex-wrap:nowrap;gap:6px;padding:4px 10px;padding-left:calc(10px + env(safe-area-inset-left));padding-right:calc(10px + env(safe-area-inset-right));position:relative}
@@ -331,10 +343,13 @@ const beatT=()=>{const[n,d]=sigNums();return d===8&&n%3===0?36:96/d};
 const songT=()=>P.bars*measureT();
 const step=()=>VALUES[valIdx].t;
 const coarse=()=>matchMedia('(pointer:coarse)').matches,mobile=()=>matchMedia('(max-width:760px) and (min-height:561px)').matches;
-const ppt=()=>coarse()?4.4:3.6; // zoom fixe : changer de note ne change pas l'échelle
+let zoom=1;try{zoom=+localStorage.getItem('cadence.zoom')||1}catch(e){}
+const ppt=()=>(coarse()?4.4:3.6)*zoom; // l'échelle ne dépend pas de la note choisie, seulement du zoom
+const zy=()=>Math.max(.55,Math.min(1.5,zoom));
+const ZB='<button class="zb" data-z="-1" title="Dézoomer (ou pincer la grille)" aria-label="Dézoomer">−</button><button class="zb" data-z="1" title="Zoomer (ou écarter deux doigts)" aria-label="Zoomer">+</button>';
 const spt=()=>60/P.bpm/24;
 const isDrum=tr=>info(tr.inst).drum;
-const rowH=tr=>isDrum(tr)?(coarse()?44:34):(coarse()?28:20);
+const rowH=tr=>Math.round((isDrum(tr)?(coarse()?44:34):(coarse()?28:20))*zy());
 const KW=tr=>isDrum(tr)?(coarse()?116:150):(coarse()?52:64);
 const LANE=92,CARDW=()=>mobile()||matchMedia('(max-height:560px)').matches?132:240;
 function rowsFor(tr){if(isDrum(tr))return DRUMS.map(d=>({p:d.p,label:d.n}));const r=[];for(let m=96;m>=24;m--)r.push({p:m,label:pname(m),black:[1,3,6,8,10].includes(m%12)});return r}
@@ -525,9 +540,9 @@ function build(keepScroll){
   const sz=$('#sz'),side=$('#side'),W=Math.ceil(songT()*ppt());
   if(view==='edit'){const tr=P.tracks[cur],rows=rowsFor(tr),rh=rowH(tr);
     $('#stage').style.gridTemplateColumns=`${KW(tr)}px minmax(0,1fr)`;sz.style.width=W+'px';sz.style.height=rows.length*rh+'px';
-    $('#corner').textContent=isDrum(tr)?'Sons':'Notes';
-    side.innerHTML=rows.map(r=>`<div class="key${r.black?' b':''}${r.p%12===0&&!isDrum(tr)?' c':''}${isDrum(tr)?' dr':''}" data-p="${r.p}" style="height:${rh}px">${esc(r.label)}</div>`).join('');
-  }else{$('#stage').style.gridTemplateColumns=`${CARDW()}px minmax(0,1fr)`;sz.style.width=W+'px';sz.style.height=(P.tracks.length*LANE+60)+'px';$('#corner').textContent='Pistes';
+    $('#corner').innerHTML=ZB;
+    side.innerHTML=rows.map(r=>`<div class="key${r.black?' b':''}${r.p%12===0&&!isDrum(tr)?' c':''}${isDrum(tr)?' dr':''}" data-p="${r.p}" style="height:${rh}px;${rh<18?'font-size:10px':''}">${rh<15&&!(r.p%12===0)&&!isDrum(tr)?'':esc(r.label)}</div>`).join('');
+  }else{$('#stage').style.gridTemplateColumns=`${CARDW()}px minmax(0,1fr)`;sz.style.width=W+'px';sz.style.height=(P.tracks.length*LANE+60)+'px';$('#corner').innerHTML=ZB;
     side.style.setProperty('--lane',LANE+'px');side.innerHTML=P.tracks.map((t,i)=>card(t,i,false)).join('')+'<button class="add" data-act="add">+ Ajouter un instrument</button>'}
   draw();selBar();histBtns();syncPanes();
   if(!keepScroll&&view==='edit'){const tr=P.tracks[cur],rows=rowsFor(tr),rh=rowH(tr);const ns=tr.notes.length?tr.notes.reduce((a,n)=>a+n.p,0)/tr.notes.length:60;const ri=Math.max(0,rows.findIndex(r=>r.p<=ns));$('#sc').scrollTop=Math.max(0,ri*rh-$('#sc').clientHeight/2)}
@@ -581,6 +596,21 @@ function ovUp(){const d=drag;drag=null;
 
 /* ---------- Souris sur la grille ---------- */
 const cv=$('#cv');let drag=null;
+/* ---------- Zoom : boutons − +, pincement à deux doigts, Ctrl + molette ---------- */
+function setZoom(z,cx,cy){z=clamp(z,.35,2.5);if(Math.abs(z-zoom)<.005)return;const sc=$('#sc'),r=sc.getBoundingClientRect();
+  cx=cx??r.left+r.width/2;cy=cy??r.top+r.height/2;const tr=P.tracks[cur],t=(sc.scrollLeft+cx-r.left)/ppt(),rf=view==='edit'?(sc.scrollTop+cy-r.top)/rowH(tr):null;
+  zoom=z;try{localStorage.setItem('cadence.zoom',z)}catch(e){}build(true);
+  sc.scrollLeft=t*ppt()-(cx-r.left);if(rf!==null)sc.scrollTop=rf*rowH(tr)-(cy-r.top);syncPanes()}
+$('#corner').addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(b)setZoom(zoom*(+b.dataset.z>0?1.25:.8))});
+$('#sc').addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.01),e.clientX,e.clientY)}},{passive:false});
+const TP=new Map();let pinch=null,pinchRaf=0;
+cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;TP.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(TP.size===2){if(drag&&!['T','OT','S','OS'].includes(drag.mode)&&undo.length){P=JSON.parse(undo.pop());histBtns()}drag=null;marq=null;
+    const[a,b]=[...TP.values()];pinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:zoom};e.stopImmediatePropagation()}},true);
+cv.addEventListener('pointermove',e=>{if(!TP.has(e.pointerId))return;TP.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&TP.size>=2){e.stopImmediatePropagation();if(pinchRaf)return;pinchRaf=requestAnimationFrame(()=>{pinchRaf=0;if(!pinch||TP.size<2)return;const[a,b]=[...TP.values()];setZoom(pinch.z0*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d0,(a.x+b.x)/2,(a.y+b.y)/2)})}},true);
+const tpEnd=e=>{TP.delete(e.pointerId);if(pinch){if(TP.size<2){pinch=null;drag=null;draw();changed()}e.stopImmediatePropagation()}};
+cv.addEventListener('pointerup',tpEnd,true);cv.addEventListener('pointercancel',tpEnd,true);
 function hit(e){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,tr=P.tracks[cur],rows=rowsFor(tr),rh=rowH(tr);const ri=clamp(Math.floor(y/rh),0,rows.length-1);return{t:Math.max(0,x/ppt()),x,ri,p:rows[ri].p,rows}}
 function noteAt(tr,t,p){for(let i=tr.notes.length-1;i>=0;i--){const n=tr.notes[i];if(n.p===p&&t>=n.s&&t<=n.s+n.l)return n}return null}
 function zone(n,x){const x0=n.s*ppt(),x1=(n.s+n.l)*ppt(),ew=Math.min(coarse()?16:9,(x1-x0)/3);return x-x0<ew?'L':x1-x<ew?'R':'M'}
@@ -890,6 +920,11 @@ async function installApp(){
     :android?['Ouvrez le menu du navigateur (les <b>trois points ⋮</b> en haut à droite).','Choisissez <b>« Installer l\'application »</b> ou <b>« Ajouter à l\'écran d\'accueil »</b>.','Confirmez : l\'icône Cadence apparaît avec vos applis.']
     :['Dans Chrome ou Edge, cliquez sur l\'<b>icône d\'installation</b> à droite de la barre d\'adresse (un écran avec une flèche).','Ou ouvrez le menu du navigateur et choisissez <b>« Installer Cadence »</b>.','Cadence s\'ouvre alors dans sa propre fenêtre, comme une application.'];
   openModal('Installer Cadence',`<ol style="margin:0 0 12px;padding-left:22px;display:grid;gap:10px;font-size:16px">${steps.map(x=>`<li>${x}</li>`).join('')}</ol><p class="note">Une fois installée, Cadence s'ouvre en plein écran, sans barre de navigateur, et fonctionne même sans connexion pour les instruments déjà utilisés. Vos morceaux restent ceux de ce navigateur.</p>`)}
+
+/* Sur téléphone : tempo, mesure et durée dans la barre d'outils */
+const phoneQ=matchMedia('(max-height:560px),(max-width:760px) and (min-height:561px)');
+function placeSettings(){const to=phoneQ.matches?$('#qset'):$('#setgrp');['#gTempo','#gSig','#gBars'].forEach(id=>to.appendChild($(id)))}
+placeSettings();phoneQ.addEventListener('change',()=>{placeSettings();build(true)});
 
 syncTop();playBtn();build();loadAll();
 }
