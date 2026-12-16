@@ -21,7 +21,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Manrope,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100dvh}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Manrope,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto auto minmax(0,1fr);position:fixed;inset:0}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);border-radius:8px;min-height:36px;padding:0 12px;font-weight:600;user-select:none}
 button:hover{border-color:var(--l3)}
@@ -276,6 +276,9 @@ button,input,select,canvas,#swrap,#rwrap{touch-action:manipulation}
 </style>
 <div id="modal" class="modal" hidden><div class="box" role="dialog" aria-modal="true"><div class="mh"><h2 id="mt"></h2><button id="mx" aria-label="Fermer">×</button></div><div id="mb"></div></div></div>
 <div id="toast"></div>
+<div id="rot" hidden><style>#rot{position:fixed;inset:0;z-index:100;background:var(--panel);display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px}#rot[hidden]{display:none}#rot svg{width:84px;height:84px;color:var(--acc)}#rot b{font-size:22px}#rot span{color:var(--mute);max-width:280px}</style>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2" transform="rotate(-90 12 12)"/><path d="M4 7a9 9 0 0 1 5-4.5M6.5 2.3 9 2.5l-.6 2.4"/></svg>
+  <b>Tournez votre téléphone</b><span>Cadence s'utilise à l'horizontale, pour avoir de la place pour écrire les notes.</span></div>
 
 <script>
 {
@@ -932,6 +935,10 @@ placeSettings();phoneQ.addEventListener('change',()=>{placeSettings();build(true
 /* iPhone en paysage : la marge de l'encoche / Dynamic Island seulement du côté où elle se trouve */
 function islandSide(){const a=screen.orientation?screen.orientation.angle:(window.orientation||0),h=document.documentElement;h.classList.toggle('isl-l',a===90);h.classList.toggle('isl-r',a===270||a===-90)}
 islandSide();(screen.orientation||{}).addEventListener?.('change',islandSide);addEventListener('orientationchange',()=>setTimeout(islandSide,50));addEventListener('resize',islandSide);
+
+/* Appli installée sur téléphone : Cadence s'utilise à l'horizontale (iOS ne permet pas de verrouiller l'orientation) */
+function checkRot(){const phone=Math.min(screen.width,screen.height)<500&&coarse();$('#rot').hidden=!(phone&&standalone()&&innerHeight>innerWidth)}
+checkRot();addEventListener('resize',()=>{checkRot();setTimeout(()=>{scrollTo(0,0);syncPanes()},250)});addEventListener('orientationchange',()=>setTimeout(()=>{checkRot();scrollTo(0,0);build(true)},350));
 
 syncTop();playBtn();build();loadAll();
 }
