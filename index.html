@@ -33,6 +33,7 @@ button:disabled{opacity:.4;cursor:default}
 <style>
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
 .brand{font-weight:800;font-size:20px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
+.home{display:grid;place-items:center;width:40px;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--ink)}.home[hidden]{display:none}
 .brand i{width:14px;height:14px;border-radius:4px;background:var(--acc);display:inline-block}
 #pname{width:130px;border:1px solid transparent;background:transparent;border-radius:8px;padding:6px 8px;font-weight:600}
 #pname:hover,#pname:focus{border-color:var(--line);background:var(--panel2)}
@@ -71,6 +72,7 @@ button:disabled{opacity:.4;cursor:default}
 button,input,select,canvas,#swrap,#rwrap{touch-action:manipulation}
 </style>
 <header class="top" id="top">
+  <a id="bHome" class="ic home" href="/" hidden title="Revenir à mes applis" aria-label="Revenir à mes applis"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-6h4v6"/></svg></a>
   <div class="brand"><i></i>Cadence</div>
   <div class="grp"><span class="pl"><button id="bPlay" class="play" title="Lire depuis le début"></button><button id="bPlayCur" class="play cur" title="Lire depuis le curseur (Espace). Placez le curseur en touchant la règle des mesures."></button></span></div>
   <div class="setgrp" id="setgrp">
@@ -156,6 +158,7 @@ button,input,select,canvas,#swrap,#rwrap{touch-action:manipulation}
   .dsk{display:none!important}.mob{display:revert!important}#bSet.mob{display:grid!important}
   .top{order:1;flex-wrap:nowrap;gap:6px;padding:6px 8px;padding-top:calc(6px + env(safe-area-inset-top));padding-left:calc(8px + env(safe-area-inset-left));padding-right:calc(8px + env(safe-area-inset-right));position:relative}
   .brand{display:none}
+  .top .home{min-height:42px;min-width:42px}
   .top button{min-height:42px}.top .ic,#bSave,#bMenu{min-width:42px;padding:0 10px}
   .setgrp{display:none}
   .top.open .setgrp{display:grid;position:absolute;left:0;right:0;top:100%;z-index:30;background:var(--panel);border-bottom:1px solid var(--line);padding:12px 16px 18px;gap:12px;box-shadow:0 14px 30px #0004}
@@ -838,6 +841,7 @@ function placeNotes(list,ti){
   toast(`${selN.size} notes placées — la flèche ↶ les retire`,3500);return true}
 
 /* ---------- Application installable (PWA) ---------- */
+if(!inArtifact&&/github\.io$/.test(location.hostname))$('#bHome').hidden=false;
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let installEvt=null;
 if(inArtifact||standalone())$('#mInstall').remove();
