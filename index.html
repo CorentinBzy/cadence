@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cadence studio</title>
 <meta name="claude:search" content="Un petit studio de musique dans le navigateur, sur le modèle d'Ableton et des séquenceurs à piano roll. On choisit parmi plus de 140 instruments, un tempo, une mesure et une durée de note, puis on place des notes en cliquant sur une grille à côté d'un clavier de piano. Les notes se déplacent, s'allongent, se sélectionnent par zone pour être copiées en boucle. Interface épurée de logiciel audio avec des notes colorées.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,7 +12,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Manrope,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto 1fr;height:100dvh}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Manrope,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100dvh}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);border-radius:8px;min-height:36px;padding:0 12px;font-weight:600;user-select:none}
 button:hover{border-color:var(--l3)}
@@ -23,10 +23,10 @@ button:disabled{opacity:.4;cursor:default}
 </head>
 <body>
 <style>
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
 .brand{font-weight:800;font-size:20px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
 .brand i{width:14px;height:14px;border-radius:4px;background:var(--acc);display:inline-block}
-#pname{width:150px;border:1px solid transparent;background:transparent;border-radius:8px;padding:6px 8px;font-weight:600}
+#pname{width:130px;border:1px solid transparent;background:transparent;border-radius:8px;padding:6px 8px;font-weight:600}
 #pname:hover,#pname:focus{border-color:var(--line);background:var(--panel2)}
 .grp{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
 .grp select,.grp input{background:var(--panel2);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:0 8px;font-size:15px;font-weight:600;color:var(--ink)}
@@ -55,33 +55,31 @@ button:disabled{opacity:.4;cursor:default}
 #menu button{border:0;background:transparent;text-align:left;font-weight:600}
 #menu button:hover{background:var(--panel2)}
 @media(max-width:1250px){.seg span{display:none}}
+@media(max-width:1420px){.brand{font-size:0;gap:0}#saveState{display:none}#bSave{min-width:40px;padding:0 10px}}
+.setgrp{display:contents}
+.mob{display:none!important}
+.editbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:6px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+#bSave.warn{border-color:var(--acc);color:var(--acc)}
+button,input,select,canvas,#swrap,#rwrap{touch-action:manipulation}
 </style>
-<header class="top">
+<header class="top" id="top">
   <div class="brand"><i></i>Cadence</div>
-  <input id="pname" aria-label="Nom du projet" maxlength="60">
-  <div class="grp"><span class="pl"><button id="bPlay" class="play" title="Lire depuis le début"></button><button id="bPlayCur" class="play cur" title="Lire depuis le curseur (Espace). Placez le curseur en cliquant sur la règle des mesures."></button></span><button id="bLoop" class="tog on" title="Rejouer en boucle">Boucle</button><button id="bFollow" class="tog on" title="La vue suit la lecture. Se coupe tout seul dès que vous faites défiler.">Suivre</button></div>
-  <div class="grp">Tempo<button id="bpmM" aria-label="Ralentir">−</button><input id="bpm" type="number" min="40" max="240" aria-label="Tempo en noires par minute"><button id="bpmP" aria-label="Accélérer">+</button></div>
-  <label class="grp">Mesure<select id="sig"></select></label>
-  <label class="grp">Durée<input id="bars" type="number" min="1" max="128" step="1" inputmode="numeric" aria-label="Nombre de mesures">mesures</label>
-  <div class="grp">Note<div class="seg" id="vals"></div></div>
-  <div class="grp">Outil<div class="seg" id="tools">
-    <button data-tool="pen" title="Crayon : poser et modifier des notes (P)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13 7l4 4"/></svg><span>Crayon</span></button>
-    <button data-tool="sel" title="Sélection : tracer une zone à la souris (S, ou Maj + glisser)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3"><rect x="4" y="5" width="16" height="14" rx="1"/></svg><span>Sélection</span></button>
-  </div></div>
-  <button id="bSing" title="Chanter une mélodie : vos notes chantées deviennent des notes sur la piste"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="vertical-align:-4px;margin-right:4px"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>Chanter</button>
-  <div class="grp" id="selAct" hidden>
-    <button id="bCopy" title="Copier la zone (Ctrl+C)">Copier</button>
-    <button id="bPaste" title="Coller juste après la zone (Ctrl+V)">Coller</button>
-    <button id="bDup" title="Copier et coller juste après : idéal pour une boucle (Ctrl+D)">Dupliquer</button>
-    <button id="bDel" title="Effacer les notes de la zone (Suppr)">Effacer</button>
+  <div class="grp"><span class="pl"><button id="bPlay" class="play" title="Lire depuis le début"></button><button id="bPlayCur" class="play cur" title="Lire depuis le curseur (Espace). Placez le curseur en touchant la règle des mesures."></button></span></div>
+  <div class="setgrp" id="setgrp">
+    <label class="grp nm"><span class="mob">Nom</span><input id="pname" aria-label="Nom du projet" maxlength="60"></label>
+    <div class="grp"><button id="bLoop" class="tog on" title="Rejouer en boucle">Boucle</button><button id="bFollow" class="tog on" title="La vue suit la lecture. Se coupe tout seul dès que vous faites défiler.">Suivre</button></div>
+    <div class="grp">Tempo<button id="bpmM" aria-label="Ralentir">−</button><input id="bpm" type="number" min="40" max="240" inputmode="numeric" aria-label="Tempo en noires par minute"><button id="bpmP" aria-label="Accélérer">+</button></div>
+    <label class="grp">Mesure<select id="sig"></select></label>
+    <label class="grp">Durée<input id="bars" type="number" min="1" max="128" step="1" inputmode="numeric" aria-label="Nombre de mesures">mesures</label>
   </div>
   <div class="sp"></div>
   <div class="grp">
     <button id="bUndo" class="ic" title="Revenir en arrière (Ctrl+Z)" aria-label="Revenir en arrière"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
     <button id="bRedo" class="ic" title="Revenir en avant (Ctrl+Maj+Z)" aria-label="Revenir en avant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
   </div>
-  <button id="bSave" title="Cadence enregistre automatiquement chaque modification. Cliquez pour forcer l'enregistrement (Ctrl+S)."><span id="saveState">✓ Enregistré</span></button>
-  <div class="menu"><button id="bMenu" aria-haspopup="true">Projet ▾</button>
+  <button id="bSave" title="Cadence enregistre automatiquement chaque modification. Cliquez pour forcer l'enregistrement (Ctrl+S)."><span id="saveIco">✓</span> <span id="saveState" class="dsk">Enregistré</span></button>
+  <button id="bSet" class="ic mob" aria-label="Réglages du morceau" aria-expanded="false" title="Tempo, mesure, durée, nom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+  <div class="menu"><button id="bMenu" aria-haspopup="true" aria-label="Menu du projet"><span class="dsk">Projet ▾</span><span class="mob">☰</span></button>
     <div id="menu" hidden>
       <button data-m="new">Nouveau projet</button>
       <button data-m="open">Ouvrir un projet enregistré…</button>
@@ -92,6 +90,20 @@ button:disabled{opacity:.4;cursor:default}
   </div>
   <input type="file" id="fileIn" accept=".json,application/json" hidden>
 </header>
+<div class="editbar" id="editbar">
+  <div class="grp">Note<div class="seg" id="vals"></div></div>
+  <div class="grp">Outil<div class="seg" id="tools">
+    <button data-tool="pen" title="Crayon : poser et modifier des notes (P)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13 7l4 4"/></svg><span>Crayon</span></button>
+    <button data-tool="sel" title="Sélection : tracer une zone à la souris (S, ou Maj + glisser)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3"><rect x="4" y="5" width="16" height="14" rx="1"/></svg><span>Sélection</span></button>
+  </div></div>
+  <button id="bSing" title="Chanter une mélodie : vos notes chantées deviennent des notes sur la piste"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="vertical-align:-4px;margin-right:4px"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span class="dsk">Chanter</span></button>
+  <div class="grp" id="selAct" hidden>
+    <button id="bCopy" title="Copier la zone (Ctrl+C)">Copier</button>
+    <button id="bPaste" title="Coller juste après la zone (Ctrl+V)">Coller</button>
+    <button id="bDup" title="Copier et coller juste après : idéal pour une boucle (Ctrl+D)">Dupliquer</button>
+    <button id="bDel" title="Effacer les notes de la zone (Suppr)">Effacer</button>
+  </div>
+</div>
 
 <style>
 #app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:0}
@@ -128,7 +140,40 @@ button:disabled{opacity:.4;cursor:default}
 .key:active{background:var(--acc);color:#fff}
 #side .card{margin:6px 8px;height:calc(var(--lane) - 12px);align-content:center}
 #side .add{margin:8px;width:calc(100% - 16px)}
-@media(max-width:700px){#app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}#tracks{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}#tracks .card{min-width:180px}#tracks .th{flex-direction:column;justify-content:center}}
+#tbar{display:none}
+.tsheet{display:grid;gap:8px;margin-bottom:10px}
+@media(max-width:760px){
+  body{grid-template-rows:auto minmax(0,1fr) auto}
+  .dsk{display:none!important}.mob{display:revert!important}#bSet.mob{display:grid!important}
+  .top{order:1;flex-wrap:nowrap;gap:6px;padding:6px 8px;padding-top:calc(6px + env(safe-area-inset-top));padding-left:calc(8px + env(safe-area-inset-left));padding-right:calc(8px + env(safe-area-inset-right));position:relative}
+  .brand{display:none}
+  .top button{min-height:42px}.top .ic,#bSave,#bMenu{min-width:42px;padding:0 10px}
+  .setgrp{display:none}
+  .top.open .setgrp{display:grid;position:absolute;left:0;right:0;top:100%;z-index:30;background:var(--panel);border-bottom:1px solid var(--line);padding:12px 16px 18px;gap:12px;box-shadow:0 14px 30px #0004}
+  .setgrp .grp{font-size:15px;color:var(--ink);justify-content:flex-start;gap:10px}
+  .setgrp .grp>:first-child{margin-left:auto}.setgrp .nm>:first-child,.setgrp .grp:has(#bLoop)>:first-child{margin-left:0}
+  .setgrp .grp input,.setgrp .grp select{font-size:16px;min-height:44px}
+  .setgrp .grp button{min-height:44px;min-width:44px}
+  #pname{flex:1;width:auto;border-color:var(--line);background:var(--panel2);font-size:16px;min-height:44px}
+  #app{order:2;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  #app.ov{grid-template-columns:1fr}
+  #tracks{display:none!important}
+  #tbar{display:flex;gap:8px;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line);align-items:center}
+  #tbar button{min-height:42px}
+  #tbTrack{flex:1;display:flex;gap:10px;align-items:center;text-align:left;font-size:16px;font-weight:700}
+  #tbTrack i{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+  #tbTrack b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .editbar{order:3;gap:8px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);border-bottom:0;justify-content:space-between}
+  .editbar>.grp{font-size:0;gap:0}.editbar>.grp>*{font-size:15px}
+  .editbar .seg button{min-height:44px;padding:0 8px}
+  #bSing{min-height:46px;min-width:46px;padding:0 10px;background:var(--acc);border-color:var(--acc);color:#fff}
+  #selAct{order:-1;flex-basis:100%;display:flex;gap:6px}#selAct[hidden]{display:none}#selAct button{flex:1;min-height:42px;font-size:14px}
+  #side .card{padding:6px;gap:4px}#side .card .cname{font-size:13px}#side .card .cname small,#side .card .crow input{display:none}
+  #swrap,#rwrap{touch-action:none}
+  #side .add{display:none}
+  #toast{bottom:calc(84px + env(safe-area-inset-bottom));max-width:92vw;text-align:center}
+  #menu{top:48px}#menu button{min-height:46px}
+}
 </style>
 <main id="app">
   <aside id="tracks">
@@ -136,6 +181,7 @@ button:disabled{opacity:.4;cursor:default}
     <div id="tlist" style="display:contents"></div>
     <button class="add" data-act="add">+ Ajouter un instrument</button>
   </aside>
+  <div id="tbar"><button id="tbTrack" aria-label="Changer de piste"><i></i><b id="tbName"></b>▾</button><button id="tbOv"></button></div>
   <div id="stage"><div id="corner"></div><div id="rwrap"><canvas id="ruler"></canvas></div><div id="swrap"><div id="side"></div></div><div id="sc"><div id="sz"><canvas id="cv"></canvas><div id="ph"></div></div></div></div>
 </main>
 
@@ -168,7 +214,9 @@ button:disabled{opacity:.4;cursor:default}
 .prow b{flex:1}
 .prow small{color:var(--mute)}
 .note{font-size:13px;color:var(--mute);margin:12px 0 0}
+@media(max-width:760px){body .modal{place-items:end stretch;padding:0}body .box{width:100%;max-height:92dvh;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:10px;font-weight:700;z-index:60;display:none}
+@media(max-width:760px){#toast{bottom:calc(84px + env(safe-area-inset-bottom));max-width:92vw;text-align:center}}
 </style>
 <div id="modal" class="modal" hidden><div class="box" role="dialog" aria-modal="true"><div class="mh"><h2 id="mt"></h2><button id="mx" aria-label="Fermer">×</button></div><div id="mb"></div></div></div>
 <div id="toast"></div>
@@ -241,12 +289,13 @@ const measureT=()=>{const[n,d]=sigNums();return n*96/d};
 const beatT=()=>{const[n,d]=sigNums();return d===8&&n%3===0?36:96/d};
 const songT=()=>P.bars*measureT();
 const step=()=>VALUES[valIdx].t;
-const ppt=()=>3.6; // zoom fixe : changer de note ne change pas l'échelle
+const coarse=()=>matchMedia('(pointer:coarse)').matches,mobile=()=>matchMedia('(max-width:760px)').matches;
+const ppt=()=>coarse()?4.4:3.6; // zoom fixe : changer de note ne change pas l'échelle
 const spt=()=>60/P.bpm/24;
 const isDrum=tr=>info(tr.inst).drum;
-const rowH=tr=>isDrum(tr)?34:20;
-const KW=tr=>isDrum(tr)?150:64;
-const LANE=92,CARDW=240;
+const rowH=tr=>isDrum(tr)?(coarse()?44:34):(coarse()?28:20);
+const KW=tr=>isDrum(tr)?(coarse()?116:150):(coarse()?52:64);
+const LANE=92,CARDW=()=>mobile()?128:240;
 function rowsFor(tr){if(isDrum(tr))return DRUMS.map(d=>({p:d.p,label:d.n}));const r=[];for(let m=96;m>=24;m--)r.push({p:m,label:pname(m),black:[1,3,6,8,10].includes(m%12)});return r}
 function snapT(t,mode){const M=measureT(),s=step(),mi=Math.floor(t/M),w=t-mi*M,f=mode==='round'?Math.round:mode==='ceil'?Math.ceil:Math.floor;let k=f(w/s-1e-9*(mode==='ceil'?1:0))*s;if(k>M)k=M;return mi*M+k}
 
@@ -255,7 +304,7 @@ function histBtns(){$('#bUndo').disabled=!undo.length;$('#bRedo').disabled=!redo
 /* Enregistrement automatique : brouillon local immédiat + projet dans « Mes projets » */
 let saveTimer,autoTimer,dirty=false;
 function saveLocal(){try{localStorage.setItem('cadence.draft',JSON.stringify(P))}catch(e){}}
-function setSaveState(t){const el=document.getElementById('saveState');if(el)el.textContent=t}
+function setSaveState(t){const m=t.match(/^(✓|⚠)\s*(.*)$/),a=document.getElementById('saveIco'),b=document.getElementById('saveState');if(a)a.textContent=m?m[1]:'•';if(b)b.textContent=m?m[2]:t;$('#bSave').classList.toggle('warn',!!m&&m[1]==='⚠')}
 function changed(){dirty=true;setSaveState('Enregistrement…');clearTimeout(saveTimer);saveTimer=setTimeout(saveLocal,300);clearTimeout(autoTimer);autoTimer=setTimeout(autoSave,1500)}
 async function autoSave(){clearTimeout(autoTimer);if(!dirty){setSaveState('✓ Enregistré');return true}dirty=false;saveLocal();
   try{await store.save(P);if(!dirty)setSaveState('✓ Enregistré');return true}catch(e){dirty=true;setSaveState('⚠ Non enregistré');return false}}
@@ -381,7 +430,7 @@ function vlines(x,H){const M=measureT(),B=beatT(),S=step(),pp=ppt();
     x.fillStyle=C.l2;for(let w=B;w<M;w+=B)x.fillRect(Math.round((base+w)*pp),0,1,H);
     x.fillStyle=C.l3;x.fillRect(Math.round(base*pp),0,1,H)}
   x.fillStyle=C.l3;x.fillRect(Math.round(songT()*pp)-1,0,1,H)}
-const sideW=()=>view==='edit'?KW(P.tracks[cur]):CARDW;
+const sideW=()=>view==='edit'?KW(P.tracks[cur]):CARDW();
 function drawRuler(W){const x=fit($('#ruler'),W,28),M=measureT(),B=beatT(),pp=ppt();x.fillStyle=C.panel;x.fillRect(0,0,W,28);
   if(zoneSel){x.fillStyle='rgba(255,90,54,.28)';x.fillRect(zoneSel.s*pp,0,(zoneSel.e-zoneSel.s)*pp,28)}
   x.fillStyle=C.l2;x.fillRect(0,27,W,1);
@@ -427,12 +476,13 @@ function build(keepScroll){
   if(cur>=P.tracks.length)cur=P.tracks.length-1;
   $('#app').className=view==='edit'?'':'ov';
   $('#tlist').innerHTML=P.tracks.map((t,i)=>card(t,i,i===cur)).join('');
+  {const t=P.tracks[cur];$('#tbTrack').style.setProperty('--c',view==='edit'?t.color:'transparent');$('#tbName').textContent=view==='edit'?info(t.inst).n:'Toutes les pistes';$('#tbOv').textContent=view==='edit'?'Vue d\'ensemble':'+ Instrument'}
   const sz=$('#sz'),side=$('#side'),W=Math.ceil(songT()*ppt());
   if(view==='edit'){const tr=P.tracks[cur],rows=rowsFor(tr),rh=rowH(tr);
     $('#stage').style.gridTemplateColumns=`${KW(tr)}px minmax(0,1fr)`;sz.style.width=W+'px';sz.style.height=rows.length*rh+'px';
     $('#corner').textContent=isDrum(tr)?'Sons':'Notes';
     side.innerHTML=rows.map(r=>`<div class="key${r.black?' b':''}${r.p%12===0&&!isDrum(tr)?' c':''}${isDrum(tr)?' dr':''}" data-p="${r.p}" style="height:${rh}px">${esc(r.label)}</div>`).join('');
-  }else{$('#stage').style.gridTemplateColumns=`${CARDW}px minmax(0,1fr)`;sz.style.width=W+'px';sz.style.height=(P.tracks.length*LANE+60)+'px';$('#corner').textContent='Pistes';
+  }else{$('#stage').style.gridTemplateColumns=`${CARDW()}px minmax(0,1fr)`;sz.style.width=W+'px';sz.style.height=(P.tracks.length*LANE+60)+'px';$('#corner').textContent='Pistes';
     side.style.setProperty('--lane',LANE+'px');side.innerHTML=P.tracks.map((t,i)=>card(t,i,false)).join('')+'<button class="add" data-act="add">+ Ajouter un instrument</button>'}
   draw();selBar();histBtns();syncPanes();
   if(!keepScroll&&view==='edit'){const tr=P.tracks[cur],rows=rowsFor(tr),rh=rowH(tr);const ns=tr.notes.length?tr.notes.reduce((a,n)=>a+n.p,0)/tr.notes.length:60;const ri=Math.max(0,rows.findIndex(r=>r.p<=ns));$('#sc').scrollTop=Math.max(0,ri*rh-$('#sc').clientHeight/2)}
@@ -466,11 +516,13 @@ function selectAll(){const trs=view==='edit'?[P.tracks[cur]]:P.tracks,all=trs.fl
 function ovHit(e){const r=cv.getBoundingClientRect();return{t:Math.max(0,(e.clientX-r.left)/ppt()),li:clamp(Math.floor((e.clientY-r.top)/LANE),0,P.tracks.length-1),rawLi:Math.floor((e.clientY-r.top)/LANE)}}
 const inZone=h=>zoneSel&&zoneSel.lanes&&h.t>=zoneSel.s&&h.t<=zoneSel.e&&h.li>=zoneSel.lanes[0]&&h.li<=zoneSel.lanes[1]&&selN.size;
 function ovDown(e){const h=ovHit(e),selMode=tool==='sel'||e.shiftKey;
+  if(e.pointerType==='touch'&&!selMode){cv.setPointerCapture(e.pointerId);drag={mode:'OT',cx:e.clientX,cy:e.clientY,sl:$('#sc').scrollLeft,st:$('#sc').scrollTop,h,moved:false};return}
   if(selMode){cv.setPointerCapture(e.pointerId);
     if(inZone(h)){commit();drag={mode:'OG',orig:[...selN].map(n=>({n,s:n.s})),t0:h.t,z0:{...zoneSel},cx:e.clientX,cy:e.clientY,moved:false};return}
     selN=new Set();zoneSel=null;marq={t0:h.t,t1:h.t,l0:h.li,l1:h.li};drag={mode:'OS',cx:e.clientX,cy:e.clientY,moved:false};draw();selBar();return}
   if(h.rawLi<P.tracks.length){cur=h.li;view='edit';clearSel();build()}}
 function ovMove(e){const h=ovHit(e);
+  if(drag&&drag.mode==='OT'){if(!drag.moved&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)>8)drag.moved=true;if(drag.moved){const sc=$('#sc');sc.scrollLeft=drag.sl-(e.clientX-drag.cx);sc.scrollTop=drag.st-(e.clientY-drag.cy)}return}
   if(!drag){cv.style.cursor=inZone(h)?'move':(tool==='sel'||e.shiftKey)?'crosshair':'pointer';return}
   if(!drag.moved&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)>3)drag.moved=true;if(!drag.moved)return;
   if(drag.mode==='OS'){marq.t1=h.t;marq.l1=h.li;const tA=Math.min(marq.t0,marq.t1),tB=Math.max(marq.t0,marq.t1),a=Math.min(marq.l0,marq.l1),b=Math.max(marq.l0,marq.l1);
@@ -478,6 +530,7 @@ function ovMove(e){const h=ovHit(e);
   if(drag.mode==='OG'){const S=step();let dt=Math.round((h.t-drag.t0)/S)*S;const mn=Math.min(...drag.orig.map(o=>o.s)),mx=Math.max(...drag.orig.map(o=>o.s+o.n.l));dt=clamp(dt,-mn,songT()-mx);
     for(const o of drag.orig)o.n.s=o.s+dt;zoneSel={...drag.z0,s:drag.z0.s+dt,e:drag.z0.e+dt};pasteAt=zoneSel.e;cv.style.cursor='grabbing';draw()}}
 function ovUp(){const d=drag;drag=null;
+  if(d.mode==='OT'){if(!d.moved&&d.h.rawLi<P.tracks.length){cur=d.h.li;view='edit';clearSel();build()}return}
   if(d.mode==='OS'){if(!d.moved||!selN.size)clearSel();else{const tA=Math.min(marq.t0,marq.t1),tB=Math.max(marq.t0,marq.t1);let s=snapT(tA),e=snapT(tB,'ceil');if(e<=s)e=s+step();zoneSel={s,e:Math.min(e,songT()),lanes:[Math.min(marq.l0,marq.l1),Math.max(marq.l0,marq.l1)]};pasteAt=zoneSel.e}marq=null;draw();selBar();return}
   if(d.mode==='OG'){if(!d.moved){undo.pop();histBtns()}draw();changed()}}
 
@@ -485,13 +538,14 @@ function ovUp(){const d=drag;drag=null;
 const cv=$('#cv');let drag=null;
 function hit(e){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,tr=P.tracks[cur],rows=rowsFor(tr),rh=rowH(tr);const ri=clamp(Math.floor(y/rh),0,rows.length-1);return{t:Math.max(0,x/ppt()),x,ri,p:rows[ri].p,rows}}
 function noteAt(tr,t,p){for(let i=tr.notes.length-1;i>=0;i--){const n=tr.notes[i];if(n.p===p&&t>=n.s&&t<=n.s+n.l)return n}return null}
-function zone(n,x){const x0=n.s*ppt(),x1=(n.s+n.l)*ppt(),ew=Math.min(9,(x1-x0)/3);return x-x0<ew?'L':x1-x<ew?'R':'M'}
+function zone(n,x){const x0=n.s*ppt(),x1=(n.s+n.l)*ppt(),ew=Math.min(coarse()?16:9,(x1-x0)/3);return x-x0<ew?'L':x1-x<ew?'R':'M'}
 cv.addEventListener('pointerdown',e=>{
   if(view!=='edit'){if(e.button===0)ovDown(e);return}
   if(e.button!==0)return;const tr=P.tracks[cur],h=hit(e),n=noteAt(tr,h.t,h.p),selMode=tool==='sel'||e.shiftKey;
   cv.setPointerCapture(e.pointerId);
   if(n&&selN.has(n)&&(selMode||zone(n,h.x)==='M')){commit();const ri=p=>h.rows.findIndex(r=>r.p===p);drag={mode:'G',orig:[...selN].map(x=>({n:x,s:x.s,ri:ri(x.p)})),t0:h.t,ri0:h.ri,z0:zoneSel&&{...zoneSel},cx:e.clientX,cy:e.clientY,moved:false};return}
   if(selMode){selN=new Set();zoneSel=null;marq={t0:h.t,t1:h.t,r0:h.ri,r1:h.ri};drag={mode:'S',cx:e.clientX,cy:e.clientY,moved:false};draw();selBar();return}
+  if(e.pointerType==='touch'&&!n){drag={mode:'T',cx:e.clientX,cy:e.clientY,sl:$('#sc').scrollLeft,st:$('#sc').scrollTop,h,moved:false};return}
   if(selN.size||zoneSel)clearSel();
   commit();
   if(n)drag={mode:zone(n,h.x),n,o:{...n},t0:h.t,ri0:h.ri,cx:e.clientX,cy:e.clientY,moved:false};
@@ -501,6 +555,7 @@ cv.addEventListener('pointermove',e=>{
   if(view!=='edit'){ovMove(e);return}
   const tr=P.tracks[cur],h=hit(e);
   if(!drag){const n=noteAt(tr,h.t,h.p);cv.style.cursor=n&&selN.has(n)?'move':(tool==='sel'||e.shiftKey)?'crosshair':n?(zone(n,h.x)==='M'?'grab':'ew-resize'):'cell';return}
+  if(drag.mode==='T'){if(!drag.moved&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)>8)drag.moved=true;if(drag.moved){const sc=$('#sc');sc.scrollLeft=drag.sl-(e.clientX-drag.cx);sc.scrollTop=drag.st-(e.clientY-drag.cy)}return}
   if(!drag.moved&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)>3)drag.moved=true;if(!drag.moved)return;
   const S=step(),end=songT();
   if(drag.mode==='S'){marq.t1=h.t;marq.r1=h.ri;const tA=Math.min(marq.t0,marq.t1),tB=Math.max(marq.t0,marq.t1),rA=Math.min(marq.r0,marq.r1),rB=Math.max(marq.r0,marq.r1);
@@ -514,15 +569,17 @@ cv.addEventListener('pointermove',e=>{
   else if(drag.mode==='R'||drag.mode==='N'){const e2=Math.min(end,Math.max(o.s+Math.min(S,o.l),snapT(h.t,'round')));n.l=e2-o.s}
   else if(drag.mode==='L'){const oe=o.s+o.l,ns=clamp(snapT(h.t,'round'),0,oe-Math.min(S,o.l));n.s=ns;n.l=oe-ns}
   draw()});
-cv.addEventListener('pointerup',()=>{if(!drag)return;if(drag.mode[0]==='O'){ovUp();return}const tr=P.tracks[cur],d=drag;drag=null;
+cv.addEventListener('pointerup',()=>{if(!drag)return;if(drag.mode==='T'){const d=drag;drag=null;if(!d.moved)tapAdd(d.h);return}if(drag.mode[0]==='O'){ovUp();return}const tr=P.tracks[cur],d=drag;drag=null;
   if(d.mode==='S'){if(!d.moved||!selN.size){clearSel()}else{const tA=Math.min(marq.t0,marq.t1),tB=Math.max(marq.t0,marq.t1);let s=snapT(tA),e=snapT(tB,'ceil');if(e<=s)e=s+step();zoneSel={s,e:Math.min(e,songT())};pasteAt=zoneSel.e;marq=null}draw();selBar();return}
   if(d.mode==='G'){if(!d.moved){undo.pop();histBtns()}draw();changed();return}
   const n=d.n;
   if(d.mode!=='N'&&!d.moved)tr.notes.splice(tr.notes.indexOf(n),1);
   else if(d.mode!=='N'&&n.s===d.o.s&&n.l===d.o.l&&n.p===d.o.p){undo.pop();histBtns()}
   draw();changed()});
+function tapAdd(h){const tr=P.tracks[cur],s=snapT(h.t);if(s>=songT())return;if(selN.size||zoneSel)clearSel();commit();tr.notes.push({p:h.p,s,l:Math.min(step(),songT()-s)});preview(tr.inst,h.p,tr.vol);draw();changed()}
+cv.addEventListener('pointercancel',()=>{if(drag&&drag.mode==='T')drag=null});
 cv.addEventListener('contextmenu',e=>{e.preventDefault();if(view!=='edit')return;const tr=P.tracks[cur],h=hit(e),n=noteAt(tr,h.t,h.p);if(n){commit();tr.notes.splice(tr.notes.indexOf(n),1);selN.delete(n);draw();changed()}});
-$('#side').addEventListener('pointerdown',e=>{const k=e.target.closest('.key');if(k){const tr=P.tracks[cur];preview(tr.inst,+k.dataset.p,tr.vol)}});
+$('#side').addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;const k=e.target.closest('.key');if(k){const tr=P.tracks[cur];preview(tr.inst,+k.dataset.p,tr.vol)}});
 
 /* ---------- Pistes ---------- */
 function onCards(e){const c=e.target.closest('.card'),act=e.target.closest('[data-act]')?.dataset.act;
@@ -532,6 +589,17 @@ function onCards(e){const c=e.target.closest('.card'),act=e.target.closest('[dat
   if(act==='mute'){commit();tr.mute=!tr.mute;build(true);changed();return}
   if(act==='del'){if(P.tracks.length===1){toast('Il faut garder au moins une piste');return}commit();P.tracks.splice(i,1);if(cur>=i&&cur>0)cur--;clearSel();build();changed();toast('Piste supprimée — la flèche ↶ la fait revenir');return}
   if(cur!==i||view!=='edit'){cur=i;view='edit';clearSel();build()}}
+let sheet=false;
+function openTracks(){openModal('Pistes',`<div class="tsheet">${P.tracks.map((t,i)=>card(t,i,i===cur&&view==='edit')).join('')}</div><button class="add" data-act="add" style="width:100%">+ Ajouter un instrument</button><button id="shOv" style="width:100%;margin-top:8px;min-height:44px">Vue d'ensemble de toutes les pistes</button>`);sheet=true}
+$('#tbTrack').onclick=()=>openTracks();
+$('#tbOv').onclick=()=>{if(view==='edit'){view='overview';clearSel();build()}else openPicker(-1)};
+$('#mb').addEventListener('click',e=>{if(!sheet)return;if(e.target.id==='shOv'){sheet=false;closeModal();view='overview';clearSel();build();return}
+  if(!e.target.closest('.tsheet')&&!e.target.closest('[data-act=add]'))return;const act=e.target.closest('[data-act]')?.dataset.act;
+  if(act==='add'||act==='pick'){sheet=false;onCards(e);return}if(act==='vol')return;
+  const before=P.tracks.length;onCards(e);if(act==='mute'||act==='del'){if(P.tracks.length)openTracks()}else{sheet=false;closeModal()}});
+$('#mb').addEventListener('input',e=>{if(sheet)onVol(e)});
+$('#bSet').onclick=e=>{e.stopPropagation();const o=$('#top').classList.toggle('open');$('#bSet').setAttribute('aria-expanded',o)};
+document.addEventListener('pointerdown',e=>{if($('#top').classList.contains('open')&&!e.target.closest('#setgrp')&&!e.target.closest('#bSet')){$('#top').classList.remove('open');$('#bSet').setAttribute('aria-expanded','false')}});
 $('#tracks').addEventListener('click',onCards);$('#side').addEventListener('click',onCards);
 function onVol(e){if(e.target.dataset.act!=='vol')return;const i=+e.target.closest('.card').dataset.i;P.tracks[i].vol=+e.target.value;if(PL)tg(P.tracks[i]);changed()}
 $('#tracks').addEventListener('input',onVol);$('#side').addEventListener('input',onVol);
@@ -539,7 +607,7 @@ $('#bOv').onclick=()=>{view='overview';clearSel();build()};
 
 /* ---------- Fenêtres ---------- */
 const modal=$('#modal');
-function openModal(t,html){$('#mt').textContent=t;$('#mb').innerHTML=html;modal.hidden=false}
+function openModal(t,html){sheet=false;$('#mt').textContent=t;$('#mb').innerHTML=html;modal.hidden=false}
 function closeModal(){if(SING)stopSingAudio();modal.hidden=true}
 $('#mx').onclick=closeModal;modal.addEventListener('click',e=>{if(e.target===modal)closeModal()});
 
@@ -607,8 +675,15 @@ $('#fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 let tt;function toast(m,ms=2400){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',ms)}
 $('#bPlay').onclick=()=>PL?stop():play(0);
 $('#bPlayCur').onclick=()=>PL?stop():play(cursorOk()?cursorT:0);
-$('#rwrap').addEventListener('pointerdown',e=>{if(e.button!==0)return;const r=$('#rwrap').getBoundingClientRect(),t=(e.clientX-r.left+$('#sc').scrollLeft)/ppt();if(t>=songT())return;
-  if(cursorOk()&&Math.abs(t-cursorT)*ppt()<8){setCursor(null);toast('Curseur retiré');return}setCursor(snapT(t,'round'))});
+$('#rwrap').addEventListener('pointerdown',e=>{if(e.button!==0||e.pointerType==='touch')return;rulerAt(e)});
+function rulerAt(e){const r=$('#rwrap').getBoundingClientRect(),t=(e.clientX-r.left+$('#sc').scrollLeft)/ppt();if(t>=songT())return;
+  if(cursorOk()&&Math.abs(t-cursorT)*ppt()<(e.pointerType==='touch'?16:8)){setCursor(null);toast('Curseur retiré');return}setCursor(snapT(t,'round'))}
+function panner(el,onTap){let p=null;
+  el.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;const sc=$('#sc');p={x:e.clientX,y:e.clientY,sl:sc.scrollLeft,st:sc.scrollTop,m:false,t:e.target}});
+  el.addEventListener('pointermove',e=>{if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(!p.m&&Math.hypot(dx,dy)>8)p.m=true;if(p.m){const sc=$('#sc');sc.scrollLeft=p.sl-dx;sc.scrollTop=p.st-dy}});
+  el.addEventListener('pointerup',e=>{if(p&&!p.m&&onTap)onTap(e,p.t);p=null});el.addEventListener('pointercancel',()=>p=null)}
+panner($('#rwrap'),e=>rulerAt(e));
+panner($('#swrap'),(e,t)=>{const k=t.closest&&t.closest('.key');if(k){const tr=P.tracks[cur];preview(tr.inst,+k.dataset.p,tr.vol)}});
 $('#bLoop').onclick=()=>{loop=!loop;$('#bLoop').classList.toggle('on',loop)};
 $('#bpm').onchange=e=>setBpm(e.target.value);$('#bpmM').onclick=()=>setBpm(P.bpm-1);$('#bpmP').onclick=()=>setBpm(P.bpm+1);
 $('#sig').onchange=e=>{commit();P.sig=e.target.value;clearSel();if(PL)play();build(true);changed()};
