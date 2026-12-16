@@ -2,7 +2,7 @@
    - La page est d'abord demandée au réseau (pour avoir la dernière version), sinon prise dans le cache.
    - Les sons et les icônes viennent du cache dès qu'ils ont été chargés une fois.
    - Polices et bibliothèque MP3 : cache, mis à jour en arrière-plan. */
-const VERSION = 'cadence-v1';
+const VERSION = 'cadence-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon.png', './sounds/index.json'];
 
 self.addEventListener('install', e => {
@@ -22,7 +22,7 @@ self.addEventListener('fetch', e => {
 
   // Page de l'appli : réseau d'abord, cache si hors ligne
   if (req.mode === 'navigate' || (url.origin === location.origin && /\/(index\.html)?$/.test(url.pathname))) {
-    e.respondWith(fetch(req).then(r => { const c = r.clone(); caches.open(VERSION).then(x => x.put('./index.html', c)); return r; })
+    e.respondWith(fetch(req.url, { cache: 'no-cache' }).then(r => { if (r.ok) { const c = r.clone(); caches.open(VERSION).then(x => x.put('./index.html', c)); } return r; })
       .catch(() => caches.match('./index.html')));
     return;
   }

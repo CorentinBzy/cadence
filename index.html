@@ -909,7 +909,7 @@ const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator
 let installEvt=null;
 if(inArtifact||standalone())$('#mInstall').remove();
 else{
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
   addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
   addEventListener('appinstalled',()=>{installEvt=null;toast('Cadence est installée : retrouvez-la avec vos applis',3500)});
 }
