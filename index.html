@@ -556,7 +556,7 @@ function build(keepScroll){
 function syncTop(){$('#pname').value=P.name;$('#bpm').value=P.bpm;$('#sig').value=P.sig;
   $('#bars').value=P.bars;
   $('#bLoop').classList.toggle('on',loop);
-  $('#vals').innerHTML=VALUES.map((v,i)=>`<button class="${i===valIdx?'on':''}" data-v="${i}" title="${v.n} (${i+1})" aria-pressed="${i===valIdx}">${ICON[v.k]}<span>${v.n}</span></button>`).join('');
+  $('#vals').innerHTML=VALUES.map((v,i)=>`<button class="${i===valIdx?'on':''}" data-v="${i}" title="${v.n} (${i+1})" aria-label="${v.n}" aria-pressed="${i===valIdx}">${ICON[v.k]}</button>`).join('');
   document.querySelectorAll('#tools button').forEach(b=>{b.classList.toggle('on',b.dataset.tool===tool);b.setAttribute('aria-pressed',b.dataset.tool===tool)})}
 $('#sig').innerHTML=SIGS.map(s=>`<option>${s}</option>`).join('');
 
