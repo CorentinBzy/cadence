@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ff5a36">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cadence">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Cadence studio</title>
 <meta name="claude:search" content="Un petit studio de musique dans le navigateur, sur le modèle d'Ableton et des séquenceurs à piano roll. On choisit parmi plus de 140 instruments, un tempo, une mesure et une durée de note, puis on place des notes en cliquant sur une grille à côté d'un clavier de piano. Les notes se déplacent, s'allongent, se sélectionnent par zone pour être copiées en boucle. Interface épurée de logiciel audio avec des notes colorées.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -86,6 +94,7 @@ button,input,select,canvas,#swrap,#rwrap{touch-action:manipulation}
       <button data-m="mp3">Exporter le morceau en MP3</button>
       <button data-m="json">Télécharger le fichier projet</button>
       <button data-m="import">Importer un fichier projet</button>
+      <button data-m="install" id="mInstall">Installer l'appli sur cet appareil</button>
     </div>
   </div>
   <input type="file" id="fileIn" accept=".json,application/json" hidden>
@@ -704,7 +713,7 @@ $('#bMenu').onclick=e=>{e.stopPropagation();$('#menu').hidden=!$('#menu').hidden
 document.addEventListener('click',()=>$('#menu').hidden=true);
 $('#menu').addEventListener('click',e=>{const m=e.target.dataset.m;if(!m)return;$('#menu').hidden=true;
   if(m==='new'){flushSave();stop();commit();P=blank();cur=0;view='edit';clearSel();syncTop();build();changed();toast('Nouveau projet — la flèche ↶ ramène le précédent')}
-  if(m==='open')openProjects();if(m==='mp3')exportMp3();if(m==='json')exportJson();if(m==='import')$('#fileIn').click()});
+  if(m==='install')installApp();if(m==='open')openProjects();if(m==='mp3')exportMp3();if(m==='json')exportJson();if(m==='import')$('#fileIn').click()});
 document.addEventListener('keydown',e=>{const tag=e.target.tagName,mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
   if(e.key==='Escape'){if(!modal.hidden)closeModal();else{clearSel();draw()}return}
   if(!modal.hidden)return;
@@ -827,6 +836,23 @@ function placeNotes(list,ti){
   const sc=$('#sc'),rows=rowsFor(tr),rh=rowH(tr),mp=median(out.map(n=>n.p)),ri=Math.max(0,rows.findIndex(r=>r.p<=mp));
   sc.scrollLeft=Math.max(0,zoneSel.s*ppt()-40);sc.scrollTop=Math.max(0,ri*rh-sc.clientHeight/2);
   toast(`${selN.size} notes placées — la flèche ↶ les retire`,3500);return true}
+
+/* ---------- Application installable (PWA) ---------- */
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let installEvt=null;
+if(inArtifact||standalone())$('#mInstall').remove();
+else{
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
+  addEventListener('appinstalled',()=>{installEvt=null;toast('Cadence est installée : retrouvez-la avec vos applis',3500)});
+}
+async function installApp(){
+  if(installEvt){installEvt.prompt();const r=await installEvt.userChoice.catch(()=>null);installEvt=null;if(r&&r.outcome==='accepted')toast('Installation en cours…');return}
+  const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),android=/Android/.test(ua);
+  const steps=ios?['Ouvrez ce site dans <b>Safari</b>.','Touchez le bouton <b>Partager</b> (le carré avec une flèche vers le haut), en bas ou en haut de l\'écran.','Faites défiler et choisissez <b>« Sur l\'écran d\'accueil »</b>.','Touchez <b>Ajouter</b> : l\'icône Cadence apparaît avec vos applis.']
+    :android?['Ouvrez le menu du navigateur (les <b>trois points ⋮</b> en haut à droite).','Choisissez <b>« Installer l\'application »</b> ou <b>« Ajouter à l\'écran d\'accueil »</b>.','Confirmez : l\'icône Cadence apparaît avec vos applis.']
+    :['Dans Chrome ou Edge, cliquez sur l\'<b>icône d\'installation</b> à droite de la barre d\'adresse (un écran avec une flèche).','Ou ouvrez le menu du navigateur et choisissez <b>« Installer Cadence »</b>.','Cadence s\'ouvre alors dans sa propre fenêtre, comme une application.'];
+  openModal('Installer Cadence',`<ol style="margin:0 0 12px;padding-left:22px;display:grid;gap:10px;font-size:16px">${steps.map(x=>`<li>${x}</li>`).join('')}</ol><p class="note">Une fois installée, Cadence s'ouvre en plein écran, sans barre de navigateur, et fonctionne même sans connexion pour les instruments déjà utilisés. Vos morceaux restent ceux de ce navigateur.</p>`)}
 
 syncTop();playBtn();build();loadAll();
 }
